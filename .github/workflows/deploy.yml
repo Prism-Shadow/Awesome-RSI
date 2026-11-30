@@ -3,7 +3,7 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "rfcs/**", "artspec.config.json", ".github/workflows/deploy.yml"]
+    paths: ["site/**", "rfcs/**", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 
 # Permissions the GITHUB_TOKEN needs to publish to Pages.
@@ -33,6 +33,13 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      - name: Restore RFC PR status cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/artspec
+          key: artspec-rfc-prs-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            artspec-rfc-prs-${{ runner.os }}-
       - run: npm run build
         env:
           GH_TOKEN: ${{ github.token }}
