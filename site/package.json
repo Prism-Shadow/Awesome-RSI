@@ -11,13 +11,14 @@
     "deploy": "vite build && gh-pages -d dist"
   },
   "dependencies": {
+    "@artspec/ui-react": "https://github.com/Prism-Shadow/artspec/releases/download/v0.2.0/artspec-ui-react-0.2.0.tgz",
+    "artspec": "https://github.com/Prism-Shadow/artspec/releases/download/v0.2.0/artspec-0.2.0.tgz",
     "katex": "^0.16.47",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "artspec": "https://github.com/Prism-Shadow/artspec/releases/download/v0.1.1/artspec-0.1.1.tgz",
     "gh-pages": "^6.2.0",
     "vite": "^6.0.7"
   }

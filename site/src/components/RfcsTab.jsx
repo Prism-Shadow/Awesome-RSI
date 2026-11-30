@@ -1,4 +1,13 @@
 import { prs as rawPrRecords } from "virtual:awesome-rsi-rfc-prs";
+import {
+  buildRfcTree,
+  computeRfcMeta,
+  extractH1Title,
+  extractRfcChanges,
+  relatedRfcPrs,
+  stripRfcMarkdown,
+} from "artspec/browser";
+import { RfcChanges, RfcIndex, RfcMeta } from "@artspec/ui-react";
 import PageHead from "./PageHead.jsx";
 import { TAB_PATHS, rfcPath } from "../lib/navigation.js";
 
@@ -18,13 +27,7 @@ const COPY = {
     emptyTitle: "No landed RFCs yet",
     emptyBody:
       "Start the first proposal from rfcs/TEMPLATE.md using the bundled artspec-rfcs skill under .agents/skills/artspec-rfcs/.",
-    openProposals: "Open & Draft PRs",
-    landed: "Landed RFCs",
     backToIndex: "← All RFCs",
-    version: "Version",
-    updated: "Updated",
-    latestPr: "Latest PR",
-    noneYet: "None yet",
     viewSource: "View on GitHub",
     proposeRfc: "Authoring guide (artspec-rfcs)",
   },
@@ -34,42 +37,14 @@ const COPY = {
     emptyTitle: "尚无已合入的 RFC",
     emptyBody:
       "可从 rfcs/TEMPLATE.md 起草首个提案，并配合仓库内置的 .agents/skills/artspec-rfcs/ Skill 撰写与校验。",
-    openProposals: "评审中 / 草稿 PR",
-    landed: "已合入 RFC",
     backToIndex: "← 返回全部 RFC",
-    version: "当前版本",
-    updated: "更新时间",
-    latestPr: "最新 PR",
-    noneYet: "暂无",
     viewSource: "在 GitHub 查看",
     proposeRfc: "查看写作规范（artspec-rfcs）",
   },
 };
 
-function parseHeaderFields(raw) {
-  const fields = [];
-  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
-    if (/^##\s/.test(line)) break;
-    const m = /^\s*[-*]\s*([^:：\n]+?)\s*[:：]\s*(.+?)\s*$/.exec(line);
-    if (!m) continue;
-    const label = m[1].replace(/^\*\*|\*\*$/g, "").trim();
-    const val = m[2].trim();
-    const code = /^`([^`]+)`$/.exec(val);
-    fields.push({ label, value: code ? code[1] : val, code: Boolean(code) });
-  }
-  return fields;
-}
-
-function highestVersion(raw) {
-  const cleaned = raw.replace(/<!--[\s\S]*?-->/g, "").replace(/\r\n/g, "\n");
-  const idx = cleaned.search(/^##\s+(?:Changes|变更记录)\s*$/m);
-  if (idx < 0) return undefined;
-  const section = cleaned.slice(idx).split(/\n##\s/)[0] ?? "";
-  const m = /^###\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s*$/m.exec(section);
-  return m?.[1];
-}
-
-function buildEntries(lang) {
+function loadRfcData(lang) {
+  const prs = Array.isArray(rawPrRecords) ? rawPrRecords : [];
   const byId = new Map();
   for (const [path, raw] of Object.entries(rfcFiles)) {
     const file = path.slice(path.lastIndexOf("/") + 1);
@@ -79,105 +54,126 @@ function buildEntries(lang) {
     const number = `RFC-${m[2]}`;
     const isZh = Boolean(m[3]);
     const item = byId.get(id) ?? { id, slug: id.toLowerCase(), number };
-    const title = (/^#\s+(.+)$/m.exec(raw)?.[1] ?? id).trim();
-    item[isZh ? "zh" : "en"] = { file, raw, title };
+    item[isZh ? "zh" : "en"] = { file, raw, title: extractH1Title(raw) ?? id };
     byId.set(id, item);
   }
-  const prs = Array.isArray(rawPrRecords) ? rawPrRecords : [];
+
   const landed = [...byId.values()]
     .sort((a, b) => a.number.localeCompare(b.number))
     .map((item) => {
       const doc = (lang === "zh" ? item.zh : item.en) ?? item.en ?? item.zh;
-      const related = prs.filter((pr) =>
-        (pr.rfcs ?? []).some((r) => r.id === item.id || r.number === item.number),
-      );
-      const latestPr =
-        [...related].reverse().find((pr) => pr.status === "merged") ??
-        [...related].reverse().find((pr) => pr.status === "open" || pr.status === "draft") ??
-        related.at(-1);
-      const updatedAt = related
-        .filter((pr) => pr.status !== "closed")
-        .map((pr) => (pr.mergedAt ?? pr.createdAt ?? "").slice(0, 10))
-        .filter(Boolean)
-        .sort()
-        .at(-1);
-      return {
-        ...item,
-        doc,
-        title: doc.title,
-        fields: parseHeaderFields(doc.raw),
-        version: highestVersion(doc.raw) ?? (item.en ? highestVersion(item.en.raw) : undefined),
-        updatedAt,
-        latestPr,
-      };
+      const meta = computeRfcMeta(item.id, item.number, doc.raw, prs, item.en?.raw);
+      const changes = extractRfcChanges(doc.raw, item.id, item.number, prs);
+      return { ...item, doc, title: doc.title, meta, changes };
     });
 
-  const openPrs = [];
+  const rows = landed.map((item) => {
+    const mainPr =
+      item.meta.prs.find((pr) => pr.status === "merged") ??
+      item.meta.prs.find((pr) => pr.status === "open" || pr.status === "draft") ??
+      item.meta.prs[0];
+    return {
+      id: item.id,
+      number: item.number,
+      title: item.title.replace(/^RFC-\d+\s*/, "").trim() || item.title,
+      href: rfcPath(item.slug),
+      external: false,
+      status: "merged",
+      ...(mainPr ? { prNumber: mainPr.number, prHref: mainPr.url } : {}),
+      ...(item.meta.version ? { version: item.meta.version } : {}),
+      ...(item.meta.updatedAt ? { updatedAt: item.meta.updatedAt } : {}),
+      prs: item.meta.prs,
+      openEditions: prs
+        .filter((pr) => pr.status === "open" || pr.status === "draft")
+        .flatMap((pr) =>
+          (pr.rfcs ?? [])
+            .filter((r) => r.id === item.id || r.number === item.number)
+            .map((r) => ({
+              number: pr.number,
+              title: pr.title,
+              url: pr.url,
+              status: pr.status,
+              ...(r.version ? { version: r.version } : {}),
+            })),
+        ),
+    };
+  });
+
   for (const pr of prs) {
     if (pr.status !== "open" && pr.status !== "draft") continue;
     for (const ref of pr.rfcs ?? []) {
       if (byId.has(ref.id)) continue;
-      openPrs.push({
+      const fullTitle = lang === "zh" ? (ref.titleZh ?? ref.title) : ref.title;
+      rows.push({
         id: ref.id,
         number: ref.number,
-        title: lang === "zh" ? (ref.titleZh ?? ref.title) : ref.title,
-        version: ref.version,
-        pr,
+        title: fullTitle.replace(/^RFC-\d+\s*/, "").trim() || fullTitle,
+        href: pr.url,
+        external: true,
+        status: pr.status,
+        prNumber: pr.number,
+        prHref: pr.url,
+        ...(ref.version ? { version: ref.version } : {}),
+        prs: relatedRfcPrs(ref.id, ref.number, prs),
+        openEditions: [],
       });
     }
   }
-  return { landed, openPrs };
+
+  const tree = buildRfcTree(rows, {
+    landed: lang === "zh" ? "已合入" : "Landed",
+    drafts: lang === "zh" ? "讨论中" : "In Discussion",
+  });
+  return { landed, tree };
 }
 
-function renderMarkdownBlocks(raw) {
-  const body = raw
-    .replace(/\r\n/g, "\n")
-    .replace(/^#\s+.+\n+/, "")
-    .replace(/^\[(?:中文版|English)\]\([^)\n]+\.md\)\n+/m, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-  const firstHeading = body.search(/^##\s/m);
-  const content = firstHeading >= 0 ? body.slice(firstHeading) : body;
-  const blocks = content.trim().split(/\n{2,}/);
-  return blocks.map((block, idx) => {
-    const trimmed = block.trim();
-    if (trimmed.startsWith("### ")) {
-      return <h3 key={idx} style={{ marginTop: "1.25rem", marginBottom: "0.4rem" }}>{trimmed.slice(4)}</h3>;
-    }
-    if (trimmed.startsWith("## ")) {
-      return <h2 key={idx} style={{ marginTop: "1.75rem", marginBottom: "0.5rem" }}>{trimmed.slice(3)}</h2>;
-    }
-    if (trimmed.startsWith("> ")) {
-      return (
-        <blockquote
-          key={idx}
-          style={{
-            margin: "0.75rem 0",
-            padding: "0.5rem 1rem",
-            borderLeft: "3px solid var(--accent, #2563eb)",
-            opacity: 0.92,
-          }}
-        >
-          {trimmed.replace(/^>\s?/gm, "")}
-        </blockquote>
-      );
-    }
-    if (/^[-*]\s/.test(trimmed)) {
-      const items = trimmed.split("\n").map((l) => l.replace(/^[-*]\s+/, ""));
-      return (
-        <ul key={idx} style={{ paddingLeft: "1.25rem", margin: "0.5rem 0" }}>
-          {items.map((it, i) => (
-            <li key={i} style={{ marginBottom: "0.25rem" }}>{it}</li>
-          ))}
-        </ul>
-      );
-    }
-    return <p key={idx} style={{ margin: "0.6rem 0", lineHeight: 1.65 }}>{trimmed}</p>;
-  });
+function renderMarkdownBlocks(raw, hasFields, hasChanges) {
+  const body = stripRfcMarkdown(raw, { stripHeaderFields: hasFields, stripChanges: hasChanges });
+  return body
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .trim()
+    .split(/\n{2,}/)
+    .map((block, idx) => {
+      const trimmed = block.trim();
+      if (trimmed.startsWith("### ")) {
+        return <h3 key={idx} style={{ marginTop: "1.25rem", marginBottom: "0.4rem" }}>{trimmed.slice(4)}</h3>;
+      }
+      if (trimmed.startsWith("## ")) {
+        return <h2 key={idx} style={{ marginTop: "1.75rem", marginBottom: "0.5rem" }}>{trimmed.slice(3)}</h2>;
+      }
+      if (trimmed.startsWith("> ")) {
+        return (
+          <blockquote
+            key={idx}
+            style={{
+              margin: "0.75rem 0",
+              padding: "0.5rem 1rem",
+              borderLeft: "3px solid var(--accent, #2563eb)",
+              opacity: 0.92,
+            }}
+          >
+            {trimmed.replace(/^>\s?/gm, "")}
+          </blockquote>
+        );
+      }
+      if (/^[-*]\s/.test(trimmed)) {
+        const items = trimmed.split("\n").map((l) => l.replace(/^[-*]\s+/, ""));
+        return (
+          <ul key={idx} style={{ paddingLeft: "1.25rem", margin: "0.5rem 0" }}>
+            {items.map((it, i) => (
+              <li key={i} style={{ marginBottom: "0.25rem" }}>{it}</li>
+            ))}
+          </ul>
+        );
+      }
+      return <p key={idx} style={{ margin: "0.6rem 0", lineHeight: 1.65 }}>{trimmed}</p>;
+    });
 }
 
 export default function RfcsTab({ lang = "en", slug }) {
   const copy = COPY[lang] ?? COPY.en;
-  const { landed, openPrs } = buildEntries(lang);
+  const locale = lang === "zh" ? "zh" : "en";
+  const { landed, tree } = loadRfcData(locale);
 
   if (slug) {
     const entry = landed.find((item) => item.slug === slug.toLowerCase());
@@ -205,40 +201,17 @@ export default function RfcsTab({ lang = "en", slug }) {
             {copy.viewSource}
           </a>
         </PageHead>
-        <dl
-          style={{
-            display: "grid",
-            gridTemplateColumns: "auto minmax(0, 1fr)",
-            gap: "0.35rem 1.25rem",
-            fontSize: "0.875rem",
-            margin: "1.25rem 0 1.75rem",
-            padding: "0.85rem 1rem",
-            border: "1px solid var(--border, rgba(128,128,128,0.22))",
-            borderRadius: "0.5rem",
-          }}
-        >
-          {entry.fields.map((f) => (
-            <div key={f.label} style={{ display: "contents" }}>
-              <dt style={{ opacity: 0.65 }}>{f.label}</dt>
-              <dd style={{ margin: 0 }}>{f.code ? <code>{f.value}</code> : f.value}</dd>
-            </div>
-          ))}
-          <dt style={{ opacity: 0.65 }}>{copy.version}</dt>
-          <dd style={{ margin: 0 }}><code>{entry.version ?? "—"}</code></dd>
-          <dt style={{ opacity: 0.65 }}>{copy.updated}</dt>
-          <dd style={{ margin: 0 }}>{entry.updatedAt ?? "—"}</dd>
-          <dt style={{ opacity: 0.65 }}>{copy.latestPr}</dt>
-          <dd style={{ margin: 0 }}>
-            {entry.latestPr ? (
-              <a href={entry.latestPr.url} target="_blank" rel="noreferrer">
-                #{entry.latestPr.number}
-              </a>
-            ) : (
-              copy.noneYet
-            )}
-          </dd>
-        </dl>
-        <div>{renderMarkdownBlocks(entry.doc.raw)}</div>
+        <RfcMeta meta={entry.meta} locale={locale} />
+        <div style={{ marginTop: "1.5rem" }}>
+          {renderMarkdownBlocks(
+            entry.doc.raw,
+            Boolean(entry.meta.fields?.length),
+            Boolean(entry.changes?.releases.length),
+          )}
+        </div>
+        {entry.changes ? (
+          <RfcChanges heading={entry.changes.heading} releases={entry.changes.releases} />
+        ) : null}
       </article>
     );
   }
@@ -256,7 +229,7 @@ export default function RfcsTab({ lang = "en", slug }) {
         </a>
       </PageHead>
 
-      {landed.length === 0 && openPrs.length === 0 ? (
+      {tree.length === 0 ? (
         <div
           style={{
             marginTop: "1.5rem",
@@ -269,72 +242,8 @@ export default function RfcsTab({ lang = "en", slug }) {
           <p style={{ margin: 0, opacity: 0.8 }}>{copy.emptyBody}</p>
         </div>
       ) : (
-        <div style={{ marginTop: "1.5rem", display: "grid", gap: "1.5rem" }}>
-          {landed.length > 0 && (
-            <div>
-              <h2>{copy.landed}</h2>
-              <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "0.6rem" }}>
-                {landed.map((entry) => (
-                  <li
-                    key={entry.id}
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "baseline",
-                      gap: "0.6rem",
-                      padding: "0.75rem 1rem",
-                      border: "1px solid var(--border, rgba(128,128,128,0.22))",
-                      borderRadius: "0.5rem",
-                    }}
-                  >
-                    <a href={rfcPath(entry.slug)} style={{ fontWeight: 600 }}>
-                      {entry.title}
-                    </a>
-                    {entry.version && <code style={{ fontSize: "0.8rem" }}>{entry.version}</code>}
-                    {entry.latestPr && (
-                      <a
-                        href={entry.latestPr.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ fontSize: "0.85rem", opacity: 0.75 }}
-                      >
-                        #{entry.latestPr.number}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {openPrs.length > 0 && (
-            <div>
-              <h2>{copy.openProposals}</h2>
-              <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: "0.6rem" }}>
-                {openPrs.map((item) => (
-                  <li
-                    key={`${item.id}-${item.pr.number}`}
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "baseline",
-                      gap: "0.6rem",
-                      padding: "0.75rem 1rem",
-                      border: "1px solid var(--border, rgba(128,128,128,0.22))",
-                      borderRadius: "0.5rem",
-                    }}
-                  >
-                    <a href={item.pr.url} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>
-                      {item.title}
-                    </a>
-                    <span style={{ fontSize: "0.8rem", opacity: 0.75 }}>
-                      #{item.pr.number} · {item.pr.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+        <div style={{ marginTop: "1.5rem" }}>
+          <RfcIndex tree={tree} locale={locale} />
         </div>
       )}
     </section>
