@@ -116,6 +116,9 @@ export const methodFilterDimensions = [
 ];
 
 export const methodTaxonomy = {
+  // §§3.1–3.4, Algorithm 1, and Appendices B.1–B.5: on 300 archived trajectories from a 100-task SWE-bench Pro evolution set, separate Author and Reviewer agents derive intervention policies u = (s, g, c) from same-task success–failure pairs under H_0, coupling executable runtime triggers with diagnostic reassessment guidance across loop, tool, context, and completion interfaces.
+  // Candidates must pass compilation and control-flow/interface replay checks (h_i = 1, Artifact validation), a cross-task failure-preferential activation gate G(n_i) = 1, and three independent semantic checks v_d, v_s, v_a = 1 (Combined metrics) before being composed in source order and frozen for cross-benchmark evaluation on DeepSWE v1.1 and Terminal-Bench 2.1.
+  "2611.33757": { artifact: ["Non-parametric", "Harness code", "Context", "Skill"], mode: ["Offline"], topology: ["Sequential"], selection: ["Artifact validation", "Combined metrics"], updater: ["Teacher"], source: ["Train/dev set", "Environment", "Executable verifier", "LLM feedback"], feedback: ["Score", "Binary", "Non-binary", "Non-score", "LLM-as-a-judge", "Other"], frequency: ["Batch"], scope: ["General"] },
   // A coding teacher mounts tools, builders, and prompted skills into one execution configuration, using trace-based diagnosis and optional replay without a separate acceptance gate (§§3.3–3.4, Algorithm 1, and Appendix B).
   // Appendix C.3 reports same-pool adaptation and frozen transfer to held-out episodes, supporting Online and Offline variants.
   "2610.33487": { artifact: ["Non-parametric", "Harness code", "Context", "Memory", "Skill"], mode: ["Online", "Offline"], topology: ["Sequential"], selection: ["No validation"], updater: ["Teacher"], source: ["Train/dev set", "Environment", "LLM feedback"], feedback: ["Non-score", "LLM-as-a-judge", "Other"], frequency: ["Batch"], scope: ["Specialized"] },

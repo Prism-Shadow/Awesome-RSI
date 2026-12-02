@@ -393,3 +393,17 @@ test('ReSight and EmbodiRSI preserve their artifact and evaluation-protocol clas
     assert.ok(methodCitationEdges.some((edge) => edge.source === '2610.33487' && edge.target === target));
   }
 });
+
+test('TransHarness has its cleaned original abstract, verified taxonomy labels, and bibliography citation links', () => {
+  const id = '2611.33757';
+  assert.ok(methods.some((method) => method.id === id));
+  assert.ok(!methodAbstracts[id].startsWith('Abstract summary'));
+  assert.ok(!/\\|\$|--/.test(methodAbstracts[id]));
+  assert.deepEqual(methodTaxonomy[id].artifact, ['Non-parametric', 'Harness code', 'Context', 'Skill']);
+  assert.deepEqual(methodTaxonomy[id].mode, ['Offline']);
+  assert.deepEqual(methodTaxonomy[id].selection, ['Artifact validation', 'Combined metrics']);
+  assert.deepEqual(methodTaxonomy[id].frequency, ['Batch']);
+  for (const target of ['2505.22954', '2507.19457', '2603.28052', '2604.25850', '2606.09498', '2609.14857', '2609.24972', '2610.02616', '2611.05139']) {
+    assert.ok(methodCitationEdges.some((edge) => edge.source === id && edge.target === target), target);
+  }
+});

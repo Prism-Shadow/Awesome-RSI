@@ -1,4 +1,5 @@
 export const methodInstitutions = {
+  "2611.33757": ["Huazhong University of Science and Technology", "Unicom Data Intelligence, China Unicom", "Xiamen University", "Beijing Jiaotong University"],
   "2610.33487": ["Tsinghua University", "AGIBOT", "Nanjing University", "Nanyang Technological University"],
   "2609.38905": ["ShanghaiTech University", "InstAdapt"],
   "2611.rio-cloud-operations-ontology-evolution": ["Hong Kong University of Science and Technology (Guangzhou)", "Huawei Cloud"],
