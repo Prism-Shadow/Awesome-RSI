@@ -1,5 +1,15 @@
 export const methods = [
   {
+    id: "2611.33757",
+    nickname: "TransHarness",
+    title: "TransHarness: From Benchmark Overfitting to Transferable Harness Evolution",
+    authors: ["Tianze Xia", "Zimo Wang", "Heng Tong", "Zhaoxiang Liu", "Shiguo Lian", "Fan Huang", "Wenyu Liu", "Yunchao Wei", "Xinggang Wang"], authorCount: 9,
+    published: "2026-11-25", year: 2026, venue: "arXiv preprint", status: "preprint",
+    added: "2026-11-30",
+    summary: "Evolves transferable harness intervention policies from same-task success–failure contrasts on an independent source task set: each policy pairs an executable runtime-context trigger with diagnostic reassessment guidance, and candidates must pass authoring review, archived cross-task trajectory replay checks with a failure-preferential activation gate, and three independent semantic generalization criteria before being composed and frozen for target benchmarks.",
+    summaryZh: "在独立源任务集上对比同题成功与失败轨迹以演化可迁移的 Harness 干预策略：每条策略由检查运行时状态的触发条件代码与引导模型对照当前任务要求和证据重查的诊断提示组成，候选规则须依次通过审查修订、跨任务历史轨迹回放的失败优先触发门控以及三项独立语义泛化判据，再按序组合并冻结后迁移至目标基准测试。",
+  },
+  {
     id: "2610.33487",
     nickname: "ReSight",
     title: "ReSight: Task-Driven Self-Improving Memory for Embodied Agents",
