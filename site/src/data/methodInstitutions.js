@@ -1,4 +1,6 @@
 export const methodInstitutions = {
+  "2610.41216": ["Huawei Technologies Co., Ltd", "Huawei Noah Research Institute", "Independent Researcher"],
+  "2610.29560": ["University of Science and Technology of China", "Shanghai Artificial Intelligence Laboratory", "Shanghai Jiao Tong University", "Mohamed bin Zayed University of Artificial Intelligence", "Zhejiang University"],
   "2611.33757": ["Huazhong University of Science and Technology", "Unicom Data Intelligence, China Unicom", "Xiamen University", "Beijing Jiaotong University"],
   "2610.33487": ["Tsinghua University", "AGIBOT", "Nanjing University", "Nanyang Technological University"],
   "2609.38905": ["ShanghaiTech University", "InstAdapt"],
