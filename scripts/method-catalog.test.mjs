@@ -407,3 +407,28 @@ test('TransHarness has its cleaned original abstract, verified taxonomy labels, 
     assert.ok(methodCitationEdges.some((edge) => edge.source === id && edge.target === target), target);
   }
 });
+
+test('RecurNav, EvoSkill3D, and VideoRSI have cleaned original abstracts, verified taxonomy labels, and bibliography citation links', () => {
+  for (const id of ['2611.39306', '2611.38648', '2611.38151']) {
+    assert.ok(methods.some((method) => method.id === id), id);
+    assert.ok(!methodAbstracts[id].startsWith('Abstract summary'), id);
+    assert.ok(!/\\|\$|--/.test(methodAbstracts[id]), id);
+  }
+  // RecurNav updates route memory within an attempt and distills/verifies lessons across attempts and rounds.
+  assert.deepEqual(methodTaxonomy['2611.39306'].artifact, ['Non-parametric', 'Context', 'Memory', 'Skill']);
+  assert.deepEqual(methodTaxonomy['2611.39306'].selection, ['Artifact validation', 'Instance result']);
+  assert.deepEqual(methodTaxonomy['2611.39306'].frequency, ['Step', 'Event', 'Trajectory', 'Batch']);
+  for (const target of ['2608.24876', '2609.34276']) {
+    assert.ok(methodCitationEdges.some((edge) => edge.source === '2611.39306' && edge.target === target), target);
+  }
+  // EvoSkill3D revises reconstructions per attempt and publishes validated Library-Tree-Graph skill bundles per batch.
+  assert.deepEqual(methodTaxonomy['2611.38648'].artifact, ['Non-parametric', 'Harness code', 'Context', 'Memory', 'Skill']);
+  assert.deepEqual(methodTaxonomy['2611.38648'].selection, ['Artifact validation']);
+  assert.deepEqual(methodTaxonomy['2611.38648'].frequency, ['Trajectory', 'Batch']);
+  // VideoRSI combines 4D-gated RS-SFT weight updates with verifier-gated harness evolution.
+  assert.deepEqual(methodTaxonomy['2611.38151'].artifact, ['Parametric', 'Non-parametric', 'Harness code', 'Context', 'Skill']);
+  assert.deepEqual(methodTaxonomy['2611.38151'].selection, ['Artifact validation', 'Instance result', 'Benchmark score', 'Combined metrics']);
+  for (const target of ['2505.22954', '2507.19457']) {
+    assert.ok(methodCitationEdges.some((edge) => edge.source === '2611.38151' && edge.target === target), target);
+  }
+});
